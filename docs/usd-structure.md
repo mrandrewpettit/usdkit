@@ -148,6 +148,8 @@ light, fx, cfx, anim, layout
 
 A later department overrides an earlier one by writing an `over` on the same prim path. Layout creates prims. Anim, cfx, fx, and light do not create a second copy of a character, prop, or set.
 
+Bootstrap may write only some of those departments. `insert_department` later adds one `light`, `fx`, `cfx`, or `anim` layer to a sequence or shot entry. The file is `<name>_<department>.usda` beside that entry. Insert keeps the department prefix in the order above and leaves base layers after it. An existing department file is reused and not rewritten. Insert refuses a department already on the stack, a missing entry, departments out of that order, or a sublayer that is not a known department of this entry in the department prefix.
+
 There is no `sets` department. A set used by the whole sequence is referenced from that sequence's layout layer. Shot layout references a set only when that shot is the only one that uses it.
 
 Layout will later split into RLO (rough layout) and FLO (final layout). FLO is the stronger sublayer and overs the same prims RLO created, including the camera. Until that split, one `layout` layer owns both.

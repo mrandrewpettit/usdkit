@@ -64,7 +64,11 @@ Existing entries and department layers are left untouched. A sequence's layers g
 `sequences/<seq>/<shot>/` and typically sublayer `../<seq>/<seq>.usda`. A work scene may sit at the
 shot root beside those USD files. Stage `upAxis` and `metersPerUnit` on Maya-bootstrapped entry
 files come from the current Maya session. Maya Sequence / Shot Bootstrap still requires at least
-one department, one base-layer field, and the frame range from `show.usda`. See `docs/usd-structure.md`.
+one department, one base-layer field, and the frame range from `show.usda`. After bootstrap,
+`insert_department` can add one `light`, `fx`, `cfx`, or `anim` layer to an existing sequence or
+shot entry. The new file is named beside that entry. Sublayers stay strongest first, and base
+layers stay after the departments. An existing department file is inserted without rewriting its
+contents. See `docs/usd-structure.md`.
 
 Picking a model in Maya's variant menu on the look proxy writes the selection into the mat file
 being edited; revert it before saving the look.
@@ -115,7 +119,7 @@ From code:
 from usdkit.core.asset import AssetLayout
 from usdkit.hosts.maya.plugins.publish.publish_usd_asset import GeoExportOptions, publish_asset
 from usdkit.usd.bootstrap import bootstrap_asset_layers
-from usdkit.usd.shot import create_project, create_shot
+from usdkit.usd.shot import create_project, create_shot, insert_department
 
 publish_asset("show/props/Chair", options=GeoExportOptions())
 bootstrap_asset_layers(AssetLayout.from_folder("show/props/Chair"), "prop")
@@ -128,6 +132,7 @@ create_shot(
     base_layers=["stage.usda", "../s00/s00.usda"],
 )
 create_shot("show/sequences/s00/s00_02", base_layer="../s00/s00.usda")
+insert_department("show/sequences/s00/s00_01/s00_01.usda", "anim")
 ```
 
 ## Tests
