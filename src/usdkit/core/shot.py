@@ -6,7 +6,7 @@ import os
 from dataclasses import dataclass
 
 from .asset import relative_asset_path
-from .constants import INTERFACE_FORMAT, SHOW_FILE, SHOT_DEPARTMENTS
+from .constants import INTERFACE_FORMAT, SHOT_DEPARTMENTS, SHOW_FILE
 
 
 @dataclass(frozen=True)
@@ -14,7 +14,7 @@ class ShotLayout:
     """Paths of a shot's layers.
 
     shot_dir/
-        {name}.usda              entry: sublayers the department layers (and an optional base)
+        {name}.usda              entry: sublayers the department layers (and optional base layers)
         {name}_{department}.usda one empty layer per department, strongest first in the stack
     """
 

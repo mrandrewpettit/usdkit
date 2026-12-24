@@ -1,13 +1,15 @@
 """Bootstrap a shot or sequence: an entry layer that sublayers empty department layers.
 
 The entry file only stacks departments (strongest → weakest) and stage metrics, optionally
-appending a base layer (e.g. a sequence under a shot). Department layers start empty; content
-and hierarchy are authored later by the owning departments.
+appending base layers (e.g. a sequence under a shot). New entries set defaultPrim to World
+and have no prims of their own. Department layers start empty; content and hierarchy are
+authored later by the owning departments.
 """
 
 from __future__ import annotations
 
 import os
+from collections.abc import Sequence
 
 from pxr import Gf, Kind, Sdf, UsdGeom
 
@@ -16,12 +18,12 @@ from ..core.constants import (
     INTERFACE_FORMAT,
     MAYA_LOOK_LAYERS,
     PROJECT_DIRS,
+    SHOT_DEPARTMENTS,
     SHOW_END_TIME,
     SHOW_FILE,
     SHOW_FPS,
     SHOW_RESOLUTION,
     SHOW_START_TIME,
-    SHOT_DEPARTMENTS,
 )
 from ..core.log import get_logger
 from ..core.shot import ShotLayout
@@ -159,17 +161,18 @@ def create_shot(
     time_codes_per_second: float | None = None,
     start_time_code: float = SHOW_START_TIME,
     end_time_code: float = SHOW_END_TIME,
+    base_layers: Sequence[str] | None = None,
 ) -> dict[str, str]:
     """Create a shot or sequence folder with an entry layer and empty department layers when missing.
 
     Existing files are left untouched. The entry layer's subLayerPaths are only authored when the
-    entry layer itself is created. Sequences and shots use the same layout; pass base_layer on a
-    shot to sublayer a sequence under the department stack.
+    entry layer itself is created. Sequences and shots use the same layout; pass base_layer or
+    base_layers on a shot to sublayer under the department stack.
 
     Args:
         shot_dir: Folder to create the shot in (created if needed)
         name: Shot name; defaults to the folder name
-        departments: Department layer suffixes, strongest first
+        departments: Department layer suffixes, strongest first. Empty is allowed when a base layer is given
         base_layer: Optional path appended after the departments (verbatim, e.g. '../s00/s00.usda')
         up_axis: Stage up axis written on the entry layer
         meters_per_unit: Stage metersPerUnit written on the entry layer
@@ -177,6 +180,7 @@ def create_shot(
         time_codes_per_second: Stage timeCodesPerSecond; defaults to frames_per_second
         start_time_code: Stage startTimeCode written on the entry layer
         end_time_code: Stage endTimeCode written on the entry layer
+        base_layers: Optional ordered paths appended after the departments. Pass this or base_layer, not both
 
     Returns:
         Paths of the shot and its department layers
@@ -184,8 +188,9 @@ def create_shot(
     layout = ShotLayout.from_folder(shot_dir, name)
     if problem := checks.identifier(layout.name, "shot name"):
         raise ValueError(problem)
-    if not departments:
-        raise ValueError("At least one department is required")
+    bases = _base_layers(base_layer, base_layers)
+    if not departments and not bases:
+        raise ValueError("At least one department or base layer is required")
     for department in departments:
         if problem := checks.identifier(department, "department name"):
             raise ValueError(problem)
@@ -215,20 +220,32 @@ def create_shot(
             layout.shot,
             metrics,
             [f"./{layout.name}_{department}.{INTERFACE_FORMAT}" for department in departments],
-            base_layer,
+            bases,
         )
         log.info("Created shot layer %s", layout.shot)
 
     return layout.as_dict(departments)
 
 
+def _base_layers(base_layer: str | None, base_layers: Sequence[str] | None) -> list[str]:
+    """Resolve the one-item base_layer alias or the ordered base_layers list."""
+    if base_layer is not None and base_layers is not None:
+        raise ValueError("Pass base_layer or base_layers, not both")
+    if base_layers is not None:
+        return list(base_layers)
+    if base_layer:
+        return [base_layer]
+    return []
+
+
 def create_shot_layer(
-    file_path: str, metrics: dict, sub_layers: list[str], base_layer: str | None = None
+    file_path: str, metrics: dict, sub_layers: list[str], base_layers: Sequence[str] | None = None
 ) -> None:
     """Shot entry layer: stage metrics and a sublayer stack, no prims of its own."""
     layer = anonymous_layer(metrics)
+    layer.defaultPrim = "World"
     paths = list(sub_layers)
-    if base_layer:
-        paths.append(base_layer)
+    if base_layers:
+        paths.extend(base_layers)
     layer.subLayerPaths = paths
     export_layer(layer, file_path)
