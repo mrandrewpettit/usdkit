@@ -138,7 +138,7 @@ def Scope "dressing" (kind = group) {
 
 ## Sequences and shots
 
-Department work is a sublayer, not a separate prim tree. The entry file holds stage metrics and the sublayer list. It has no prims. Department layers start empty.
+Department work is a sublayer, not a separate prim tree. The entry file holds stage metrics, `defaultPrim = "World"`, and the sublayer list. It has no prims. Department layers start empty.
 
 Strongest to weakest:
 
@@ -157,7 +157,7 @@ Layout will later split into RLO (rough layout) and FLO (final layout). FLO is t
 ```
 sequences/<seq>/<seq>/
   <seq>.usda
-  <seq>_light.usda
+  <seq>_light.usda               present when that department is created
   <seq>_fx.usda
   <seq>_cfx.usda
   <seq>_anim.usda
@@ -166,15 +166,18 @@ sequences/<seq>/<seq>/
 
 sequences/<seq>/<shot>/
   <shot>.usda
-  <shot>_light.usda
+  <shot>_light.usda              present when that department is created
   <shot>_fx.usda
   <shot>_cfx.usda
   <shot>_anim.usda
   <shot>_layout.usda
-  <dcc>/                         work files for this shot. Not referenced.
+  <shot>.<ext>                   optional work scene at the shot root. Not referenced.
+  <dcc>/                         other work files for this shot. Not referenced.
 ```
 
-Entry and department files are `.usda`. Project bootstrap leaves `sequences/` empty. Sequence bootstrap creates `sequences/<seq>/<seq>/`. Shot bootstrap writes directly into `sequences/<seq>/<shot>/`.
+Entry and department files are `.usda`. Project bootstrap leaves `sequences/` empty. Sequence bootstrap creates `sequences/<seq>/<seq>/`. Shot bootstrap writes directly into `sequences/<seq>/<shot>/`. A work scene may sit at the shot root beside the USD files.
+
+`create_shot` defaults to five department layers. Callers may pass a shorter `departments` list, including `departments=()` when at least one base layer is given. `base_layers` is an ordered list appended after the departments. `base_layer` is a one-item alias for that list. Passing both is an error. New entries set `defaultPrim = "World"`. Existing entries and department layers stay as they are. Maya Sequence / Shot Bootstrap still requires at least one department and one base-layer field.
 
 ### Show template
 
@@ -217,6 +220,7 @@ def Scope "Render" {
 ```
 # sequences/s00/s00/s00.usda
 (
+    defaultPrim = "World"
     upAxis = "Y"
     metersPerUnit = 0.01
     startTimeCode = 1001
@@ -235,6 +239,7 @@ def Scope "Render" {
 
 # sequences/s00/s00_01/s00_01.usda
 (
+    defaultPrim = "World"
     upAxis = "Y"
     metersPerUnit = 0.01
     startTimeCode = 1001

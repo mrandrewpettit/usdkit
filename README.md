@@ -54,11 +54,17 @@ overwriting them. Publishing requires that interface, then rewrites geo. On an e
 (it warns about ones geo no longer has, without removing them) and refreshes `extentsHint`.
 
 Project Bootstrap creates `chars/`, `props/`, `libraries/`, `sets/`, `sequences/`, and `show.usda`.
-`sequences/` is left empty. Sequence / Shot Bootstrap creates an entry `.usda` that sublayers empty
-department layers (default `light` → `fx` → `cfx` → `anim` → `layout`, strongest first). A sequence's
-layers go in `sequences/<seq>/<seq>/` and sublayer `show.usda`. A shot's layers go in
-`sequences/<seq>/<shot>/` and sublayer `../<seq>/<seq>.usda`. Stage `upAxis` and `metersPerUnit` on
-those entry files come from the current Maya session. See `docs/usd-structure.md`.
+`sequences/` is left empty. `create_shot` writes an entry `.usda` that sublayers empty department
+layers (default `light` → `fx` → `cfx` → `anim` → `layout`, strongest first) and then any base
+layers. `departments=()` is allowed when at least one base layer is given. `base_layers` is an
+ordered list appended after the departments; `base_layer` is a one-item alias, and passing both is
+an error. New sequence and shot entries set `defaultPrim = "World"` and have no prims of their own.
+Existing entries and department layers are left untouched. A sequence's layers go in
+`sequences/<seq>/<seq>/` and typically sublayer `show.usda`. A shot's layers go in
+`sequences/<seq>/<shot>/` and typically sublayer `../<seq>/<seq>.usda`. A work scene may sit at the
+shot root beside those USD files. Stage `upAxis` and `metersPerUnit` on Maya-bootstrapped entry
+files come from the current Maya session. Maya Sequence / Shot Bootstrap still requires at least
+one department, one base-layer field, and the frame range from `show.usda`. See `docs/usd-structure.md`.
 
 Picking a model in Maya's variant menu on the look proxy writes the selection into the mat file
 being edited; revert it before saving the look.
@@ -111,12 +117,17 @@ from usdkit.hosts.maya.plugins.publish.publish_usd_asset import GeoExportOptions
 from usdkit.usd.bootstrap import bootstrap_asset_layers
 from usdkit.usd.shot import create_project, create_shot
 
-publish_asset(r"D:/show/props/Chair", options=GeoExportOptions())
-bootstrap_asset_layers(AssetLayout.from_folder(r"D:/show/props/Chair"), "prop")
+publish_asset("show/props/Chair", options=GeoExportOptions())
+bootstrap_asset_layers(AssetLayout.from_folder("show/props/Chair"), "prop")
 
-create_project(r"D:/show")
-create_shot(r"D:/show/sequences/s00/s00", name="s00", base_layer="../../../show.usda")
-create_shot(r"D:/show/sequences/s00/s00_01", base_layer="../s00/s00.usda")
+create_project("show")
+create_shot("show/sequences/s00/s00", name="s00", departments=(), base_layers=["../../../show.usda"])
+create_shot(
+    "show/sequences/s00/s00_01",
+    departments=("layout",),
+    base_layers=["stage.usda", "../s00/s00.usda"],
+)
+create_shot("show/sequences/s00/s00_02", base_layer="../s00/s00.usda")
 ```
 
 ## Tests

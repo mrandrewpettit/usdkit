@@ -1,5 +1,6 @@
 import os
 
+import pytest
 from pxr import Sdf, Usd, UsdGeom
 
 from usdkit.core.shot import ShotLayout, default_base_layer, sequence_layers_dir
@@ -67,6 +68,22 @@ def test_create_shot_never_edits_existing_layers(tmp_path):
 
     assert {path: open(path, "rb").read() for path in paths.values()} == before
     assert "ignored" not in Sdf.Layer.FindOrOpen(paths["shot"]).subLayerPaths
+
+
+def test_create_shot_leaves_an_existing_entry_without_default_prim(tmp_path):
+    from usdkit.usd.layers import anonymous_layer, export_layer
+
+    shot_dir = tmp_path / "s00_01"
+    shot_dir.mkdir()
+    entry = shot_dir / "s00_01.usda"
+    export_layer(anonymous_layer(), str(entry))
+    before = entry.read_bytes()
+
+    create_shot(str(shot_dir), departments=("layout",), base_layer="../s00/s00.usda")
+
+    assert entry.read_bytes() == before
+    assert Sdf.Layer.FindOrOpen(str(entry)).defaultPrim == ""
+    assert (shot_dir / "s00_01_layout.usda").is_file()
 
 
 def test_create_project_writes_show_template_once(tmp_path):
@@ -186,3 +203,88 @@ def test_create_shot_custom_departments(tmp_path):
     shot = Sdf.Layer.FindOrOpen(paths["shot"])
     assert list(shot.subLayerPaths) == ["./s00_fx.usda", "./s00_layout.usda"]
     assert set(paths) == {"shot", "fx", "layout"}
+
+
+def test_create_shot_with_no_departments_and_a_base_layer(tmp_path):
+    paths = create_shot(str(tmp_path / "s00"), name="s00", departments=(), base_layer="../../../show.usda")
+
+    assert set(paths) == {"shot"}
+    assert os.listdir(tmp_path / "s00") == ["s00.usda"]
+    shot = Sdf.Layer.FindOrOpen(paths["shot"])
+    assert list(shot.subLayerPaths) == ["../../../show.usda"]
+    assert not shot.rootPrims
+
+
+def test_create_shot_empty_departments_without_base_layers_is_an_error(tmp_path):
+    with pytest.raises(ValueError):
+        create_shot(str(tmp_path / "s00"), departments=())
+    with pytest.raises(ValueError):
+        create_shot(str(tmp_path / "s00"), departments=(), base_layers=[])
+    assert not (tmp_path / "s00").exists()
+
+
+def test_create_shot_with_no_departments_and_base_layers(tmp_path):
+    paths = create_shot(
+        str(tmp_path / "s00"),
+        name="s00",
+        departments=(),
+        base_layers=["../../../show.usda"],
+    )
+
+    assert set(paths) == {"shot"}
+    shot = Sdf.Layer.FindOrOpen(paths["shot"])
+    assert list(shot.subLayerPaths) == ["../../../show.usda"]
+
+
+def test_create_shot_appends_base_layers_in_order(tmp_path):
+    paths = create_shot(
+        str(tmp_path / "s00_01"),
+        departments=("layout",),
+        base_layers=["stage.usda", "../s00/s00.usda"],
+    )
+
+    shot = Sdf.Layer.FindOrOpen(paths["shot"])
+    assert list(shot.subLayerPaths) == [
+        "./s00_01_layout.usda",
+        "stage.usda",
+        "../s00/s00.usda",
+    ]
+
+
+def test_create_shot_base_layer_is_a_one_item_alias(tmp_path):
+    aliased = create_shot(str(tmp_path / "aliased"), departments=("layout",), base_layer="../s00/s00.usda")
+    listed = create_shot(str(tmp_path / "listed"), departments=("layout",), base_layers=["../s00/s00.usda"])
+
+    assert list(Sdf.Layer.FindOrOpen(aliased["shot"]).subLayerPaths) == [
+        "./aliased_layout.usda",
+        "../s00/s00.usda",
+    ]
+    assert list(Sdf.Layer.FindOrOpen(listed["shot"]).subLayerPaths) == [
+        "./listed_layout.usda",
+        "../s00/s00.usda",
+    ]
+
+
+def test_create_shot_rejects_base_layer_and_base_layers_together(tmp_path):
+    with pytest.raises(ValueError):
+        create_shot(
+            str(tmp_path / "s00_01"),
+            departments=("layout",),
+            base_layer="../s00/s00.usda",
+            base_layers=["stage.usda"],
+        )
+    assert not (tmp_path / "s00_01").exists()
+
+
+def test_create_shot_sets_default_prim_world_on_new_entries(tmp_path):
+    sequence = create_shot(str(tmp_path / "s00"), name="s00", departments=(), base_layer="../../../show.usda")
+    shot = create_shot(str(tmp_path / "s00_01"), departments=("layout",), base_layers=["../s00/s00.usda"])
+    default = create_shot(str(tmp_path / "s00_02"))
+
+    assert Sdf.Layer.FindOrOpen(sequence["shot"]).defaultPrim == "World"
+    assert Sdf.Layer.FindOrOpen(shot["shot"]).defaultPrim == "World"
+    assert Sdf.Layer.FindOrOpen(default["shot"]).defaultPrim == "World"
+    assert not Sdf.Layer.FindOrOpen(sequence["shot"]).rootPrims
+    assert Sdf.Layer.FindOrOpen(shot["layout"]).defaultPrim == ""
+    for key in ("light", "fx", "cfx", "anim", "layout"):
+        assert Sdf.Layer.FindOrOpen(default[key]).defaultPrim == ""
