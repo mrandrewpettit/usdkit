@@ -31,6 +31,8 @@ log = get_logger(__name__)
 
 # Empty groups under /World. The camera prim lives under cameras.
 _WORLD_GROUPS = ("sets", "props", "characters", "cameras")
+# Departments insert_department may add. layout is created with the entry, not inserted later.
+INSERT_DEPARTMENTS = ("light", "fx", "cfx", "anim")
 
 
 def create_project(
@@ -232,3 +234,94 @@ def create_shot_layer(
         paths.append(base_layer)
     layer.subLayerPaths = paths
     export_layer(layer, file_path)
+
+
+def insert_department(entry_path: str, department: str) -> str:
+    """Insert one department layer into a sequence or shot entry.
+
+    Creates ``<name>_<department>.usda`` beside the entry when missing. An existing file is
+    left untouched. Sublayers stay strongest first: light, fx, cfx, anim, then layout, with
+    base layers after departments. Refuses a department already on the stack, a missing
+    entry, out-of-order departments, or an unknown extra sublayer.
+
+    Returns:
+        Path of the department layer
+    """
+    if department not in INSERT_DEPARTMENTS:
+        raise ValueError(
+            f"Department '{department}' cannot be inserted; expected one of {INSERT_DEPARTMENTS}"
+        )
+    entry_path = os.path.normpath(entry_path)
+    if not os.path.isfile(entry_path):
+        raise ValueError(f"No entry layer at {entry_path}")
+    name = os.path.splitext(os.path.basename(entry_path))[0]
+    shot_dir = os.path.dirname(entry_path)
+    layer = Sdf.Layer.FindOrOpen(entry_path)
+    if not layer:
+        raise ValueError(f"Could not open entry layer {entry_path}")
+    paths = list(layer.subLayerPaths)
+    departments_on_stack = _departments_on_stack(paths, name)
+    if department in departments_on_stack:
+        raise ValueError(f"Department '{department}' is already on the stack")
+
+    layer_path = os.path.join(shot_dir, f"{name}_{department}.{INTERFACE_FORMAT}")
+    if not os.path.exists(layer_path):
+        export_layer(anonymous_layer(), layer_path)
+
+    sublayer = f"./{name}_{department}.{INTERFACE_FORMAT}"
+    insert_at = len(paths)
+    new_rank = SHOT_DEPARTMENTS.index(department)
+    for index, path in enumerate(paths):
+        existing = _department_from_sublayer(path, name)
+        if existing is None or SHOT_DEPARTMENTS.index(existing) > new_rank:
+            insert_at = index
+            break
+    paths.insert(insert_at, sublayer)
+    layer.subLayerPaths = paths
+    layer.Save()
+    return layer_path
+
+
+def _departments_on_stack(paths: list[str], name: str) -> list[str]:
+    """Department suffixes already on the entry, strongest first.
+
+    Department layers must form a prefix in usdkit order. Later sublayers are base
+    layers. Raises ValueError for out-of-order departments or an unknown extra sublayer.
+    """
+    departments = []
+    last_rank = -1
+    seen_base = False
+    for path in paths:
+        department = _department_from_sublayer(path, name)
+        if department is None:
+            if _department_filename_suffix(path, name) is not None:
+                raise ValueError(f"Unknown extra sublayer '{path}'")
+            seen_base = True
+            continue
+        if seen_base:
+            raise ValueError(f"Unknown extra sublayer '{path}'")
+        rank = SHOT_DEPARTMENTS.index(department)
+        if rank <= last_rank:
+            raise ValueError("Department sublayers are out of usdkit order")
+        last_rank = rank
+        departments.append(department)
+    return departments
+
+
+def _department_from_sublayer(path: str, name: str) -> str | None:
+    """Department suffix when path is this entry's known ``<name>_<department>.usda``."""
+    department = _department_filename_suffix(path, name)
+    if department in SHOT_DEPARTMENTS:
+        return department
+    return None
+
+
+def _department_filename_suffix(path: str, name: str) -> str | None:
+    """Suffix of ``<name>_<suffix>.usda`` beside the entry, or None."""
+    filename = os.path.basename(path.replace("\\", "/"))
+    prefix = f"{name}_"
+    suffix = f".{INTERFACE_FORMAT}"
+    if not (filename.startswith(prefix) and filename.endswith(suffix)):
+        return None
+    department = filename[len(prefix) : -len(suffix)]
+    return department or None

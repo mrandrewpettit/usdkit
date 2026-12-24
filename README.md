@@ -58,7 +58,10 @@ Project Bootstrap creates `chars/`, `props/`, `libraries/`, `sets/`, `sequences/
 department layers (default `light` → `fx` → `cfx` → `anim` → `layout`, strongest first). A sequence's
 layers go in `sequences/<seq>/<seq>/` and sublayer `show.usda`. A shot's layers go in
 `sequences/<seq>/<shot>/` and sublayer `../<seq>/<seq>.usda`. Stage `upAxis` and `metersPerUnit` on
-those entry files come from the current Maya session. See `docs/usd-structure.md`.
+those entry files come from the current Maya session. After bootstrap, `insert_department` can add
+one `light`, `fx`, `cfx`, or `anim` layer to an existing sequence or shot entry. The new file is
+named beside that entry. Sublayers stay strongest first, and base layers stay after the departments.
+An existing department file is inserted without rewriting its contents. See `docs/usd-structure.md`.
 
 Picking a model in Maya's variant menu on the look proxy writes the selection into the mat file
 being edited; revert it before saving the look.
@@ -109,7 +112,7 @@ From code:
 from usdkit.core.asset import AssetLayout
 from usdkit.hosts.maya.plugins.publish.publish_usd_asset import GeoExportOptions, publish_asset
 from usdkit.usd.bootstrap import bootstrap_asset_layers
-from usdkit.usd.shot import create_project, create_shot
+from usdkit.usd.shot import create_project, create_shot, insert_department
 
 publish_asset(r"D:/show/props/Chair", options=GeoExportOptions())
 bootstrap_asset_layers(AssetLayout.from_folder(r"D:/show/props/Chair"), "prop")
@@ -117,6 +120,7 @@ bootstrap_asset_layers(AssetLayout.from_folder(r"D:/show/props/Chair"), "prop")
 create_project(r"D:/show")
 create_shot(r"D:/show/sequences/s00/s00", name="s00", base_layer="../../../show.usda")
 create_shot(r"D:/show/sequences/s00/s00_01", base_layer="../s00/s00.usda")
+insert_department(r"D:/show/sequences/s00/s00_01/s00_01.usda", "anim")
 ```
 
 ## Tests
