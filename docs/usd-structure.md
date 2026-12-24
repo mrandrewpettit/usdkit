@@ -18,7 +18,7 @@ Paths below are relative. Names are USD identifiers: letters, digits, `_`, not s
     <shot>/              shot entry and its department layers.
 ```
 
-`show.usda` is the show template. A sequence sublayers it once. A shot sublayers its sequence entry (`../<seq>/<seq>.usda`) and does not sublayer `show.usda` again.
+`show.usda` is the show template. Sequence and shot entries append an ordered `base_layers` list after their departments. A sequence typically lists `show.usda`. A shot typically lists its sequence entry (`../<seq>/<seq>.usda`). A work scene at the shot root may be one of those base layers.
 
 ## Assets
 

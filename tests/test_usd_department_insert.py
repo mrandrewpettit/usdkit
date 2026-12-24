@@ -174,6 +174,23 @@ def test_insert_refuses_unknown_extra_sublayer(tmp_path):
     ]
 
 
+def test_insert_allows_base_layer_named_like_entry_prefix(tmp_path):
+    sequence = create_shot(
+        str(tmp_path / "s00"),
+        name="s00",
+        departments=(),
+        base_layers=["s00_base.usda"],
+    )
+
+    insert_department(sequence["shot"], "anim")
+
+    assert os.path.isfile(tmp_path / "s00" / "s00_anim.usda")
+    assert _sublayers(sequence["shot"]) == [
+        "./s00_anim.usda",
+        "s00_base.usda",
+    ]
+
+
 def test_insert_keeps_multiple_base_layers_after_departments(tmp_path):
     paths = create_shot(
         str(tmp_path / "s00_01"),

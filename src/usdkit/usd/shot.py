@@ -311,8 +311,6 @@ def _departments_on_stack(paths: list[str], name: str) -> list[str]:
     for path in paths:
         department = _department_from_sublayer(path, name)
         if department is None:
-            if _department_filename_suffix(path, name) is not None:
-                raise ValueError(f"Unknown extra sublayer '{path}'")
             seen_base = True
             continue
         if seen_base:
@@ -326,15 +324,23 @@ def _departments_on_stack(paths: list[str], name: str) -> list[str]:
 
 
 def _department_from_sublayer(path: str, name: str) -> str | None:
-    """Department suffix when path is this entry's known ``<name>_<department>.usda``."""
+    """Department suffix when path is this entry's known ``<name>_<department>.usda`` beside the entry."""
+    if not _sublayer_is_beside_entry(path):
+        return None
     department = _department_filename_suffix(path, name)
     if department in SHOT_DEPARTMENTS:
         return department
     return None
 
 
+def _sublayer_is_beside_entry(path: str) -> bool:
+    """True when the sublayer path names a file in the entry's folder."""
+    directory, filename = os.path.split(path.replace("\\", "/"))
+    return bool(filename) and directory in ("", ".")
+
+
 def _department_filename_suffix(path: str, name: str) -> str | None:
-    """Suffix of ``<name>_<suffix>.usda`` beside the entry, or None."""
+    """Suffix of ``<name>_<suffix>.usda``, or None."""
     filename = os.path.basename(path.replace("\\", "/"))
     prefix = f"{name}_"
     suffix = f".{INTERFACE_FORMAT}"

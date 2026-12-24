@@ -12,7 +12,7 @@ With the DCC Launcher, in a client's `client.json`:
 ```json
 {
   "additional_environment": {
-    "MAYA_MODULE_PATH": "${TOOLS_DIR}/usdkit"
+    "MAYA_MODULE_PATH": "${USDKIT_DIR}"
   }
 }
 ```
