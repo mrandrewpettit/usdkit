@@ -18,7 +18,7 @@ Paths below are relative. Names are USD identifiers: letters, digits, `_`, not s
     <shot>/              shot entry and its department layers.
 ```
 
-`show.usda` is the show template. A sequence sublayers it once. A shot sublayers its sequence entry (`../<seq>/<seq>.usda`) and does not sublayer `show.usda` again.
+`show.usda` is the show template. Sequence and shot entries append an ordered `base_layers` list after their departments. A sequence typically lists `show.usda`. A shot typically lists its sequence entry (`../<seq>/<seq>.usda`). A work scene at the shot root may be one of those base layers.
 
 ## Assets
 
@@ -138,7 +138,7 @@ def Scope "dressing" (kind = group) {
 
 ## Sequences and shots
 
-Department work is a sublayer, not a separate prim tree. The entry file holds stage metrics and the sublayer list. It has no prims. Department layers start empty.
+Department work is a sublayer, not a separate prim tree. The entry file holds stage metrics, `defaultPrim = "World"`, and the sublayer list. It has no prims. Department layers start empty.
 
 Strongest to weakest:
 
@@ -147,6 +147,8 @@ light, fx, cfx, anim, layout
 ```
 
 A later department overrides an earlier one by writing an `over` on the same prim path. Layout creates prims. Anim, cfx, fx, and light do not create a second copy of a character, prop, or set.
+
+Bootstrap may write only some of those departments. `insert_department` later adds one `light`, `fx`, `cfx`, or `anim` layer to a sequence or shot entry. The file is `<name>_<department>.usda` beside that entry. Insert keeps the department prefix in the order above and leaves base layers after it. An existing department file is reused and not rewritten. Insert refuses a department already on the stack, a missing entry, departments out of that order, or a sublayer that is not a known department of this entry in the department prefix.
 
 There is no `sets` department. A set used by the whole sequence is referenced from that sequence's layout layer. Shot layout references a set only when that shot is the only one that uses it.
 
@@ -157,7 +159,7 @@ Layout will later split into RLO (rough layout) and FLO (final layout). FLO is t
 ```
 sequences/<seq>/<seq>/
   <seq>.usda
-  <seq>_light.usda
+  <seq>_light.usda               present when that department is created
   <seq>_fx.usda
   <seq>_cfx.usda
   <seq>_anim.usda
@@ -166,15 +168,18 @@ sequences/<seq>/<seq>/
 
 sequences/<seq>/<shot>/
   <shot>.usda
-  <shot>_light.usda
+  <shot>_light.usda              present when that department is created
   <shot>_fx.usda
   <shot>_cfx.usda
   <shot>_anim.usda
   <shot>_layout.usda
-  <dcc>/                         work files for this shot. Not referenced.
+  <shot>.<ext>                   optional work scene at the shot root. Not referenced.
+  <dcc>/                         other work files for this shot. Not referenced.
 ```
 
-Entry and department files are `.usda`. Project bootstrap leaves `sequences/` empty. Sequence bootstrap creates `sequences/<seq>/<seq>/`. Shot bootstrap writes directly into `sequences/<seq>/<shot>/`.
+Entry and department files are `.usda`. Project bootstrap leaves `sequences/` empty. Sequence bootstrap creates `sequences/<seq>/<seq>/`. Shot bootstrap writes directly into `sequences/<seq>/<shot>/`. A work scene may sit at the shot root beside the USD files.
+
+`create_shot` defaults to five department layers. Callers may pass a shorter `departments` list, including `departments=()` when at least one base layer is given. `base_layers` is an ordered list appended after the departments. `base_layer` is a one-item alias for that list. Passing both is an error. New entries set `defaultPrim = "World"`. Existing entries and department layers stay as they are. Maya Sequence / Shot Bootstrap still requires at least one department and one base-layer field.
 
 ### Show template
 
@@ -217,6 +222,7 @@ def Scope "Render" {
 ```
 # sequences/s00/s00/s00.usda
 (
+    defaultPrim = "World"
     upAxis = "Y"
     metersPerUnit = 0.01
     startTimeCode = 1001
@@ -235,6 +241,7 @@ def Scope "Render" {
 
 # sequences/s00/s00_01/s00_01.usda
 (
+    defaultPrim = "World"
     upAxis = "Y"
     metersPerUnit = 0.01
     startTimeCode = 1001
