@@ -81,16 +81,19 @@ def _write_entry(path, sublayers):
 
 
 def test_insert_on_sequence_entry_keeps_base_layer_after_departments(tmp_path):
-    sequence_dir = tmp_path / "s00"
-    sequence_dir.mkdir()
-    entry = _write_entry(sequence_dir / "s00.usda", ["../../../show.usda"])
+    sequence = create_shot(
+        str(tmp_path / "s00"),
+        name="s00",
+        departments=(),
+        base_layers=["../../../show.usda"],
+    )
 
-    insert_department(entry, "cfx")
-    insert_department(entry, "light")
+    insert_department(sequence["shot"], "cfx")
+    insert_department(sequence["shot"], "light")
 
-    assert os.path.isfile(sequence_dir / "s00_cfx.usda")
-    assert os.path.isfile(sequence_dir / "s00_light.usda")
-    assert _sublayers(entry) == [
+    assert os.path.isfile(tmp_path / "s00" / "s00_cfx.usda")
+    assert os.path.isfile(tmp_path / "s00" / "s00_light.usda")
+    assert _sublayers(sequence["shot"]) == [
         "./s00_light.usda",
         "./s00_cfx.usda",
         "../../../show.usda",
@@ -175,11 +178,8 @@ def test_insert_keeps_multiple_base_layers_after_departments(tmp_path):
     paths = create_shot(
         str(tmp_path / "s00_01"),
         departments=("layout",),
-        base_layer="../s00/s00.usda",
+        base_layers=["stage.usda", "../s00/s00.usda"],
     )
-    layer = Sdf.Layer.FindOrOpen(paths["shot"])
-    layer.subLayerPaths = ["./s00_01_layout.usda", "stage.usda", "../s00/s00.usda"]
-    layer.Save()
 
     insert_department(paths["shot"], "light")
 
